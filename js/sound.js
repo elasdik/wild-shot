@@ -33,6 +33,7 @@ function unlock() {
     ac.resume()
     return
   }
+  if (!window.AudioContext) return
   ac = new AudioContext()
   master = ac.createGain()
   let compressor = ac.createDynamicsCompressor()

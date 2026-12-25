@@ -12,7 +12,7 @@ function size() {
   renderer.shadowMap.enabled = quality > 0
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  renderer.setPixelRatio(min(devicePixelRatio, [0.9, 1.25, 1.6, 2][quality]) * res)
+  renderer.setPixelRatio(min(devicePixelRatio, (touch ? [1.6, 1.8, 2, 2] : [0.9, 1.25, 1.6, 2])[quality]) * res)
   renderer.setSize(w, h, false)
   camera.aspect = view.aspect = w / h
   camera.updateProjectionMatrix()
