@@ -1,0 +1,14 @@
+﻿<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><title>Wild Shot</title><link rel=icon href="data:,"><link rel=stylesheet href="style.css"><body>
+<section id="menu">
+<header><b><i>◎</i> WILD SHOT</b><button onclick="settings()">⚙ Settings</button></header>
+<main><small id="region"></small><h1 id="title"></h1><div id="locations"></div>
+<div id="bar"><button id="arm" onclick="arsenal()"></button><div class="switch"><button id="free" onclick="mode(false)">Free shoot</button><button id="match" onclick="mode(true)">Challenge</button></div><button class="primary" onclick="start()">Play &nbsp; ➜</button></div>
+</main></section>
+<section id="hud" hidden>
+<div id="top"><button onclick="pause()">Ⅱ</button><b id="points"></b><b id="weather"></b></div>
+<div id="scope"></div><canvas id="reticle"></canvas><div id="notice"></div><div id="hint"></div>
+<button id="ammo" onclick="arsenal()"></button><button id="skip" onclick="finishCam()" hidden>Skip ›</button>
+<div id="controls"><button id="fire">FIRE</button><button id="aim">Aim</button><button id="reload">Reload</button><button id="plus">＋</button><button id="minus">−</button><button id="steady">Steady</button></div>
+</section>
+<section id="modal" hidden><article id="panel"></article></section>
+<script src="vendor/three.bundle.js"></script><script src="js/core.js"></script><script src="js/physics.js"></script><script src="js/nature.js"></script><script src="js/world.js"></script><script src="js/targets.js"></script><script src="js/arms.js"></script><script src="js/sound.js"></script><script src="js/play.js"></script><script src="js/post.js"></script><script src="js/ui.js"></script>
