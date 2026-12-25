@@ -5,7 +5,8 @@ function stand(p, key, x, y, z, h, index, tint, tree) {
   map.colorSpace = T.SRGBColorSpace
   let material = (materials[key + tint] ??= new T.MeshLambertMaterial({
     map,
-    alphaTest: 0.26,
+    alphaTest: 0.32,
+    alphaToCoverage: quality > 1,
     color: tint,
     side: T.DoubleSide,
     emissive: key === 'wild_rooibos_bush' ? 0x9a693b : tree ? 0x0b1206 : 0x29361a,
@@ -18,15 +19,18 @@ function stand(p, key, x, y, z, h, index, tint, tree) {
         '#include <begin_vertex>',
         `
  vec3 transformed=position;
- transformed.x+=.025*max(.0,position.y+.42)*sin(clock*1.3+instanceMatrix[3].x*.51+position.y*2.);
+ #ifdef USE_INSTANCING
+ transformed.x+=.012*max(.0,position.y+.42)*sin(clock*1.3+instanceMatrix[3].x*.51+position.y*2.);
+ #endif
  `,
       )
     s.fragmentShader = s.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
  vec3 leafNormal=pow(texture2D(map,vMapUv-vec2(0.,.5)).rgb,vec3(.4545))*2.-1.;
- diffuseColor.rgb+=vec3( .071,.082,.029);
- diffuseColor.rgb*=1.65+.48*dot(leafNormal,normalize(vec3(-.5,.85,.3)));`,
+ float side=dot(leafNormal,normalize(vec3(-.77,.47,.38)));
+ float light=smoothstep(-.72,.84,side-.84*(fract(vMapUv.x*4.)-.5));
+ diffuseColor.rgb=(diffuseColor.rgb+vec3(.022,.04,.012))*mix(vec3(.61,.83,.94),vec3(4.72,4.83,2.85),light);`,
     )
   }
   let k = key + (index % 4),
@@ -66,10 +70,15 @@ function foliage(p) {
     for (let i = 0; i < (l ? 690 : 400); i++) {
       let z = 8 - rnd() * (l ? 100 : 178),
         x = (rnd() - 0.5) * (l ? 147 : 182)
-      if (abs(x) < (!l ? 14 - z * 0.094 : 3.47 - z * 0.36) && z > -(l ? 38 : 390)) continue
+      if (!l && z < 0 && abs(x) < -z * 0.16 + 10) continue
+      if (abs(x) < (!l ? 18 - z * 0.116 : 3.47 - z * 0.36) && z > -(l ? 38 : 390)) continue
       let H = (l ? 6 : 9) + rnd() * 12,
         y = height(x, z)
-      let tint = fall ? [0xf67619, 0xff9820, 0xfb480b, 0xffab2e][i % 4] : jungle ? 0xa6c583 : 0x93b382
+      let tint = fall
+        ? [0xf67619, 0xff9820, 0xfb480b, 0xffab2e][i % 4]
+        : jungle
+          ? 0xa6c583
+          : [0x92bd8f, 0xc9d494, 0x689781, 0xa6b57f][i % 4]
       if (Math.hypot(x, z) < 23 && near < (low ? 2 : 9)) {
         near++
         let tree = prop(p, key, x, y - 0.28, z, H, i)
@@ -85,6 +94,9 @@ function foliage(p) {
       if (l && z < -36) stand(p, key, x, y - 0.8, z, H * 0.69, i + 1, tint, true)
     }
   }
+  if (!l)
+    for (let j = 0; j < 48; j++)
+      stand(p, key, (rnd() - 0.5) * 115, 15, -360 + rnd() * 9, 13 + 18 * rnd(), j, 0x729662, true)
   let species = l === 2 ? 'wild_rooibos_bush' : jungle ? 'fern_02' : 'grass_medium_01'
   let count = 0
   for (let i = 0; i < (low ? 2850 : 7100); i++) {
@@ -97,7 +109,11 @@ function foliage(p) {
     if (l === 2 && rnd() < 0.983) continue
     if (Math.hypot(x, z) < 14 && count < (low ? 27 : 126)) {
       count++
-      prop(p, species, x, y - 0.044, z, r * (jungle ? 0.53 : 0.78), i)
+      let shrub = prop(p, species, x, y - 0.044, z, r * (jungle ? 0.53 : 0.78), i)
+      if (l === 2)
+        shrub.traverse((o) => {
+          if (o.material) o.material.emissive.set(0x754224)
+        })
     } else stand(p, species, x, y - 0.04, z, r, i, l === 2 ? 0xffdfac : fall ? 0xff9e41 : 0xc0e38c, false)
   }
   if (l >= 2)
@@ -116,6 +132,18 @@ function foliage(p) {
       )
     }
   if (jungle) {
+    for (let i = 0; i < 74; i++) {
+      let z = -13 - rnd() * 29,
+        x = (rnd() - 0.5) * 59
+      if (abs(x) > 4 - z * 0.32)
+        stand(p, 'island_tree_01', x, height(x, z), z, 5 + 6 * rnd(), i, 0x90bb66, true)
+    }
+    for (let s of [-1, 1])
+      for (let i = 0; i < 6; i++) {
+        let z = -2.45 - i * 0.44,
+          x = s * (2.77 + rnd() * 0.9)
+        prop(p, 'fern_02', x, height(x, z) - 0.05, z, 0.84 + 0.66 * rnd(), i)
+      }
     for (let i = 0; i < (low ? 22 : 75); i++) {
       let x = (rnd() - 0.5) * 54,
         z = -rnd() * 44
@@ -135,10 +163,27 @@ function foliage(p) {
       transparent: true,
       opacity: 0.78,
       normalMap: detailMaps.surface,
-      normalScale: new T.Vector2(0.058, 0.093),
+      normalScale: new T.Vector2(0.081, 0.117),
     })
     surface.onBeforeCompile = (s) => {
       s.uniforms.clock = clock
+      s.vertexShader =
+        'varying vec3 waterPos;\n' +
+        s.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n waterPos=position+vec3(-4.,-.55,-30.);',
+        )
+      s.fragmentShader =
+        'varying vec3 waterPos;\n' +
+        s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+        float shore=abs(waterPos.x+4.+1.3*sin(waterPos.z*.34));
+        float ripples=sin(shore*7.+sin(waterPos.z*5.+clock*1.21)+waterPos.z*32.+clock*2.3+4.*sin(waterPos.x*5.7+waterPos.z*3.41+clock*.73));
+        outgoingLight=mix(outgoingLight,vec3(.071,.096,.046),.66*smoothstep(.84,1.81,shore));
+        outgoingLight+=vec3(.071)*pow(max(0.,ripples),18.)*smoothstep(.12,.96,abs(sin(waterPos.x*17.-waterPos.z*3.1)));
+        #include <opaque_fragment>`,
+        )
       s.fragmentShader =
         'uniform float clock;\n' +
         s.fragmentShader.replace(

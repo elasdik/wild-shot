@@ -12,6 +12,7 @@
   }))
   let s = mesh(p, (geos.card ??= new T.PlaneGeometry()), m, x, y, z, r, r * 0.7, 1)
   s.rotation.x = -pi / 2
+  s.raycast = () => {}
   s.castShadow = false
 }
 let dust

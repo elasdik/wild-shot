@@ -12,7 +12,9 @@ function size() {
   renderer.shadowMap.enabled = quality > 0
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  renderer.setPixelRatio(min(devicePixelRatio, (touch ? [1.6, 1.8, 2, 2] : [0.9, 1.25, 1.6, 2])[quality]) * res)
+  renderer.setPixelRatio(
+    min(devicePixelRatio, (touch ? [1.6, 1.8, 2, 2] : [0.9, 1.25, 1.6, 2])[quality]) * res,
+  )
   renderer.setSize(w, h, false)
   camera.aspect = view.aspect = w / h
   camera.updateProjectionMatrix()
@@ -236,11 +238,17 @@ function results() {
   )
   $('panel').querySelector('header button').onclick = menu
 }
+function centerFirstGong() {
+  if (opt.assist && G.loc === 1 && !G.aim && abs(pitch - 0.208) < 0.002 && abs(yaw) < 0.002)
+    aimAt(G.targets[0])
+}
 function zoom(d) {
+  centerFirstGong()
   G.aim = true
   G.zoom = clamp(G.zoom * (d > 0 ? 1.58 : 1 / 1.58), 1.35, guns[G.weapon][6])
 }
 function aim() {
+  centerFirstGong()
   G.aim = !G.aim
   G.zoom = G.aim ? min(guns[G.weapon][6], G.loc === 1 ? 12 : 3) : 1
 }
@@ -343,20 +351,21 @@ addEventListener('deviceorientation', (e) => {
 function hud() {
   let i = G.weapon,
     g = guns[i],
-    scope = G.aim && [6, 7, 10, 13].includes(i)
+    scope = G.aim && [6, 7, 10].includes(i)
   $('scope').style.display = scope && !cam ? 'block' : 'none'
   $('points').textContent =
     (challenge ? Math.ceil(remaining) + 's  ·  ' : '') + G.score + ' pts  ·  ' + G.hits + ' hits'
   let { obj } = nearest(),
-    d = obj ? point(obj).distanceTo(camera.position) : 0
+    d = cam ? cam.b.distanceTo(cam.a) : obj ? point(obj).distanceTo(camera.position) : 0
   $('weather').textContent =
-    (G.aim ? G.zoom.toFixed(1) + '×  ·  ' : '') +
+    (cam ? 'Replay  ·  ' : G.aim ? G.zoom.toFixed(1) + '×  ·  ' : '') +
     dist(d) +
     '   ' +
     (wind > 0 ? '→' : '←') +
     abs(wind) +
     ' m/s'
   $('ammo').textContent =
+    'Weapons  ›  ' +
     g[0] +
     '   /   ' +
     (G.reload ? 'Reloading' : G.draw ? Math.round(G.draw * 100) + '%' : G.ammo + ' • ' + g[1])
@@ -397,7 +406,13 @@ function hud() {
     c.rotate(pi / 2)
   }
   c.fillStyle = '#ff4c17'
-  if (!G.aim || scope || i === 0) c.fillRect(-1.5, -1.5, 3, 3)
+  if (G.aim && i === 0) {
+    c.shadowColor = '#ff3000'
+    c.shadowBlur = 7
+    c.beginPath()
+    c.arc(0, 0, 2.4, 0, 2 * pi)
+    c.fill()
+  } else if (!G.aim || scope) c.fillRect(-1.5, -1.5, 3, 3)
   if (G.aim && d && (!opt.assist || scope)) {
     let s = solution(d, g[2] * ([11, 12].includes(i) ? 0.33 + 0.67 * G.draw : 1), wind, g[8])
     c.strokeStyle = '#ffb332'
@@ -441,7 +456,7 @@ function frame(now) {
     clock.value = time
   }
   drawWorld()
-  if (play && !cam && !(G.aim && [6, 7, 10, 13].includes(G.weapon))) {
+  if (play && !cam && !(G.aim && [6, 7, 10].includes(G.weapon))) {
     renderer.clearDepth()
     renderer.render(overlay, view)
   }

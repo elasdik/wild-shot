@@ -6,13 +6,18 @@ function height(x, z) {
     l = G.loc,
     h = sin(x * 0.42 + z * 0.17) * cos(z * 0.34) * 0.33 + sin(x * 0.12 + z * 0.15) * 1.15
   if (l === 1) return ridge(x, z)
-  if (!l) return max(0, min(5, (abs(x) - 13 - d * 0.085) * 0.72)) + max(0, 7 - abs(d - 344) * 0.7)
+  if (!l)
+    return (
+      max(0, min(5, (abs(x) - 13 - d * 0.085) * 0.72)) +
+      min(12 + sin(x * 0.19) * 1.4, max(0, (d - 323) * 0.61))
+    )
   if (l === 2)
     return (
       (h * 0.15 +
         sin(x * 0.067 + z * 0.091) * 1.27 +
         sin(x * 0.15 - z * 0.074) * 0.42 +
-        max(0, min(1, (abs(x) + abs(z) - 32) / 50)) * (4 + sin(x * 0.059 + z * 0.071) * 6)) *
+        max(0, min(1, (Math.sqrt(x * x + 49) + Math.sqrt(z * z + 49) - 32) / 50)) *
+          (4 + sin(x * 0.059 + z * 0.071) * 6)) *
       min(1, Math.hypot(x, z) / 32)
     )
   return h * 0.43 - (l === 3 ? max(0, 1.3 - abs(x + 4 + sin(z * 0.34) * 1.3) * 0.54) : 0)
@@ -47,8 +52,11 @@ function terrain(p) {
   m.customProgramCacheKey = () => 'ground' + l
   m.onBeforeCompile = (s) => {
     s.uniforms.rock = { value: map(10) }
+    s.vertexShader =
+      'varying vec3 terrainPos;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n terrainPos=position;')
     s.fragmentShader =
-      'uniform sampler2D rock;\n' +
+      'varying vec3 terrainPos; uniform sampler2D rock;\n' +
       s.fragmentShader
         .replace('roughnessFactor *= texelRoughness.g;', 'roughnessFactor *= texelRoughness.b;')
         .replace(
@@ -68,13 +76,29 @@ function terrain(p) {
  vec4 stone=mix(texture2D(rock,u*.54),texture2D(rock,u*.037+sin(u.yx*.09)*.24),.56);
  float mask=smoothstep(.07,.37,slope+tex.r*.06);
  diffuseColor*=mix(tex,stone,mask);
- ${l === 0 ? 'diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.77,.15),smoothstep(1.3,2.4,abs(u.x)+.08*u.y));' : ''}
+ ${
+   l === 0
+     ? `
+ vec3 gravel=texture2D(rock,u*2.71).rgb;
+ float grass=smoothstep(.174,.387,texture2D(map,u*.24).g+.12*stone.r+.22*smoothstep(.75,1.9,abs(u.x)));
+ diffuseColor.rgb=mix(.64*tex.rgb+.34*gravel,tex.rgb*vec3(.47,.89,.29),grass);
+ float tyre=abs(abs(terrainPos.x+sin(u.y*.56)*.44-2.7)-.85);
+ float tread=step(.046,mod(terrainPos.z+tyre*.48,.17));
+ diffuseColor.rgb*=1.-(1.-smoothstep(.074,.14,tyre))*(.13+.24*tread);
+ `
+     : ''
+ }
  ${
    l === 1
      ? `
  float rangeMix=smoothstep(4.,130.,length(u));
- vec3 granite=texture2D(rock,u*.014).rgb;
- vec3 fine=texture2D(rock,u*.078).rgb;
+ vec3 weights=pow(abs(wN),vec3(3.));
+ weights/=max(.001,weights.x+weights.y+weights.z);
+ vec3 q=terrainPos*.0038;
+ vec3 granite=texture2D(rock,q.zy).rgb*weights.x+texture2D(rock,q.xz).rgb*weights.y+texture2D(rock,q.xy).rgb*weights.z;
+ q=terrainPos*.026;
+ vec3 fine=texture2D(rock,q.zy).rgb*weights.x+texture2D(rock,q.xz).rgb*weights.y+texture2D(rock,q.xy).rgb*weights.z;
+ tex.rgb=mix(texture2D(map,u*3.4).rgb*1.12,tex.rgb,smoothstep(0.,11.,length(u)));
  float fracturing=granite.r*.8+fine.r*.54;
  vec3 veins=texture2D(rock,u*vec2(.007,.013)+vec2(.1,.2)).rgb;
  float strata=sin(.062*u.y+4.*veins.r+2.*sin(.038*u.x));
@@ -215,7 +239,7 @@ function camp(p) {
       for (let i = -1; i <= 2; i++) box(p, timber, 0, 3.28, i * 1.3, 14, 0.21, 0.12)
       for (let d of [10, 25, 50, 100, 200, 320]) {
         let x = -6 - d * 0.037
-        box(p, timber, x, 0.8, -d, 0.11, 1.6, 0.1)
+        box(p, timber, x, 0.8, -d - 0.12, 0.11, 1.6, 0.1)
         let m = paint((c) => {
           c.fillStyle = '#182831'
           c.fillRect(0, 0, 512, 512)
@@ -232,7 +256,7 @@ function camp(p) {
   }
   if (l === 1) {
     for (let s of [-1, 1]) {
-      tube(p, timber, s * 3, 1.67, -3.75, 0.05, 3.91)
+      tube(p, timber, -3.96 + s * 1.25, 1.45, -4.08, 0.027, 3.17)
       prop(p, 21, s * 4.4, -0.03, -3.34, 1.73, s * 0.38)
       for (let i = 0; i < 3; i++) {
         let x = s * (2.15 + i * 0.23)
@@ -245,16 +269,19 @@ function camp(p) {
         tube(p, 0xc5351b, x, 1.14, -2, 0.071, 0.016)
       }
     }
-    rod(p, iron, [-3, 3.61, -3.75], [3, 3.61, -3.75], 0.012)
-    for (let i = 0; i < 18; i++) {
+    const cable = (u) => [-5.21 + 2.5 * u, 3.02 - 0.39 * sin(pi * u), -4.08]
+    for (let i = 0; i < 10; i++) {
+      rod(p, iron, cable(i / 10), cable((i + 1) / 10), 0.007)
+      let [x, y, z] = cable((i + 0.5) / 10)
       let flag = mesh(
         p,
-        new T.PlaneGeometry(0.306, 0.332, 8, 5),
+        new T.PlaneGeometry(0.226, 0.27, 8, 5),
         [0x194cb7, 0xffffed, 0xd3341d, 0x148747, 0xfdb524][i % 5],
-        -2.85 + i * 0.335,
-        3.446,
-        -3.75,
+        x,
+        y - 0.135,
+        z,
       )
+      flag.rotation.z = Math.atan(-0.49 * cos((pi * (i + 0.5)) / 10))
       flag.material = flag.material.clone()
       flag.material.side = T.DoubleSide
       flag.material.onBeforeCompile = (s) => {
@@ -287,9 +314,12 @@ function loadWorld(l) {
   world.backgroundRotation.y = [0.5, 1, 2, 1, 2][l]
   world.fog = new T.FogExp2(
     [0xa4b9bb, 0xb1cbeb, 0xe4bb91, 0x9cb99e, 0xe7b679][l],
-    [0.0024, 0.000092, 0.0023, 0.034, 0.028][l],
+    [0.00094, 0.000092, 0.0023, 0.021, 0.023][l],
   )
-  if (l === 1) world.backgroundRotation.x = -0.21
+  if (l === 1) {
+    world.backgroundRotation.x = 0.035
+    world.backgroundIntensity = 1.7
+  }
   if (l >= 3) world.background = new T.Color(l === 3 ? 0x95b79e : 0xe7b679)
   let sun = add(
     world,

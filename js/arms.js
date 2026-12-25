@@ -54,6 +54,34 @@ function extractHands(ar) {
     return new T.Mesh(geo, source.material)
   })
 }
+function sight(p, id) {
+  const dots = (materials.tritium ??= new T.MeshBasicMaterial({ color: 0xffe9b0 }))
+  if (id > 0 && id <= 4) {
+    let width = id === 4 ? 0.008 : 0.006
+    box(p, steel, 0, -0.013, 0.021, width * 2 + 0.007, 0.008, 0.028, 0.001)
+    box(p, black, 0, -0.017, 0.013, 0.014, 0.012, 0.033, 0.0015)
+    for (let side of [-1, 1]) {
+      box(p, black, side * width, -0.006, 0.029, 0.007, 0.011, 0.014, 0.0014)
+      tube(p, dots, side * width, -0.004, 0.0365, 0.00125, 0.001, 'z')
+    }
+    let front = -fit[id][0] * 0.685
+    box(p, steel, 0, -0.006, front, 0.004, 0.012, 0.009, 0.00065)
+    box(p, dots, 0, -0.0019, front + 0.0047, 0.0022, 0.003, 0.0007)
+  } else if (id === 8 || id === 9) {
+    let front = id === 8 ? -0.691 : -0.59
+    box(p, black, 0, -0.009, front, 0.007, 0.015, 0.028, 0.001)
+    oval(p, dots, 0, -0.0018, front, 0.002, 0.002, 0.007)
+    for (let side of [-1, 1]) box(p, black, side * 0.006, -0.007, -0.04, 0.005, 0.01, 0.014, 0.001)
+  } else if (id === 13) {
+    // Open ladder sight mounted to the side of the launcher.
+    box(p, steel, 0.036, -0.055, -0.334, 0.084, 0.009, 0.02)
+    box(p, black, 0.07, -0.099, -0.334, 0.016, 0.094, 0.024, 0.003)
+    for (let side of [-1, 1]) box(p, black, side * 0.026, -0.011, -0.334, 0.004, 0.091, 0.009, 0.001)
+    for (let j = -2; j <= 2; j++) box(p, steel, 0, j * 0.015, -0.334, 0.05, 0.0014, 0.005)
+    box(p, black, 0, 0, -0.334, 0.001, 0.064, 0.003)
+    tube(p, dots, 0, 0, -0.33, 0.0016, 0.002, 'z')
+  }
+}
 function buildGun(id, src, preview = false) {
   let p = new T.Group(),
     bow = id === 11 || id === 12,
@@ -77,6 +105,12 @@ function buildGun(id, src, preview = false) {
     ).multiplyScalar(s)
   if (id === 5) offset.x -= 0.002
   if (id === 9) offset.x += 0.003
+  if (id > 0 && id <= 4) offset.y -= 0.009
+  if (id === 8 || id === 9) offset.y -= 0.007
+  if (id === 13) {
+    offset.x = 0.071
+    offset.y -= 0.039
+  }
   let parts = {}
   model.updateMatrixWorld(true)
   for (let o of model.children) {
@@ -135,34 +169,52 @@ function buildGun(id, src, preview = false) {
   if (preview) return p
   action = p.children.slice()
   string = arrow = null
-  if (id !== 0 || arms) {
+  sight(p, id)
+  if (arms) {
     for (let j of [0, 1]) {
-      if ((!j && bow) || (j && id > 0 && id <= 5)) continue
-      let hand = arms[j].clone()
+      let pistol = id >= 1 && id <= 5
+      let hand = arms[pistol ? 0 : j].clone()
       let distance = [0.25, 0, 0, 0, 0, 0, 0.33, 0.37, 0.36, 0.32, 0.28, 0, 0, 0.29][id]
-      hand.position.set(0, j ? (bow ? -0.064 : id === 13 ? -0.21 : -palm + 0.049) : -palm, -j * distance)
-      if (bow) {
-        hand.rotation.x = 0.94
-        hand.position.z = 0.042
+      if (pistol) {
+        hand.scale.set(j ? -0.87 : 0.89, 0.88, 0.88)
+        hand.position.set(j ? -0.015 : 0.01, -palm - (j ? 0.015 : 0.006), j ? -0.015 : 0.006)
+        hand.rotation.set(0.68, j ? -0.38 : 0.38, j ? 0.21 : -0.18)
+      } else if (bow) {
+        hand.position.set(j ? -0.017 : 0.019, j ? -0.075 : -0.065, j ? 0.057 : 0.17)
+        hand.rotation.set(j ? 0.78 : 0.3, j ? -0.1 : 0.48, j ? -0.14 : 0.25)
+        if (!j) hand.name = 'draw'
+      } else {
+        hand.position.set(
+          (id === 13 ? 0.071 : 0) + (j ? -0.008 : 0.006),
+          j ? (id === 13 ? -0.204 : id === 8 || id === 9 ? -0.076 : -palm + 0.038) : -palm + 0.009,
+          -j * distance,
+        )
+        hand.rotation.set(j ? 0.18 : 0.58, j ? -0.17 : 0.46, j ? -0.12 : -0.13)
+        if (j) hand.scale.setScalar(0.94)
       }
-      if (!j && id === 3) hand.position.y -= 0.021
       if (id === 8 && j) hand.name = 'pump'
       p.add(hand)
-      if (j) action.push(hand)
+      if (j || bow) action.push(hand)
     }
   }
   if (bow || id === 10) {
-    string = group(p, 0, bow ? -0.056 : -0.478, 0)
-    string.position.z = bow ? 0 : -0.48
-    if (!bow) {
-      string.position.y = -0.081
-      string.rotation.z = pi / 2
-    }
-    string.userData.h = bow ? len * 0.48 : 0.24
-    for (let i = 0; i < 2; i++) tube(string, 0xceb784, 0, 0, 0, 0.0017, 1)
-    arrow = group(p, bow ? 0.024 : 0, bow ? -0.026 : -0.07, 0)
-    tube(arrow, steel, 0, 0, -0.34, 0.005, 0.68, 'z')
-    for (let k of [-1, 1]) box(arrow, orange, k * 0.008, 0, -0.048, 0.014, 0.004, 0.076)
+    string = group(p)
+    let tips = [V(0, 0, 0), V(0, 0, 0)]
+    if (bow) {
+      for (let part of action.filter((m) => m.name === 'body')) {
+        let a = part.geometry.attributes.position
+        part.userData.rest = a.array.slice()
+        for (let n = 0; n < a.count; n++) {
+          let tip = tips[a.getY(n) > 0 ? 1 : 0]
+          if (abs(a.getY(n)) > abs(tip.y)) tip.fromBufferAttribute(a, n)
+        }
+      }
+    } else tips = [V(-0.236, -0.08, -0.48), V(0.236, -0.08, -0.48)]
+    string.userData.tips = tips
+    for (let j = 0; j < 2; j++) tube(string, 0x292623, 0, 0, 0, 0.00078, 1)
+    arrow = group(p, bow ? 0.021 : 0, bow ? -0.008 : -0.07, 0)
+    tube(arrow, steel, 0, 0, -0.34, 0.0034, 0.68, 'z')
+    for (let k of [-1, 1]) box(arrow, orange, k * 0.006, 0, -0.048, 0.009, 0.002, 0.067)
   }
   flash = add(p, new T.PointLight(0xffae43, 0, 2), 0, -0.037, -len * (1 - grip))
   mesh(
@@ -215,10 +267,29 @@ function pose() {
     k = G.kick,
     r = sin((pi * G.reload) / guns[i][7]),
     x = b ? -0.137 : i === 13 ? 0.197 : p ? 0.114 : 0.145
-  let distance = b ? 0.565 : p ? 0.376 : i === 13 ? 0.582 : i === 7 ? 0.47 : 0.335
+  let distance = b
+    ? 0.669
+    : p
+      ? a
+        ? 0.234
+        : 0.352
+      : i === 13
+        ? 0.585
+        : i === 7
+          ? 0.51
+          : i === 0 && a
+            ? 0.154
+            : a
+              ? 0.298
+              : 0.421
+  let fov = a ? (i === 0 ? 34 : p ? 39 : i === 8 || i === 9 ? 38 : 51) : 52
+  if (view.fov !== fov) {
+    view.fov = fov
+    view.updateProjectionMatrix()
+  }
   rig.position.set(
-    x * min(1, view.aspect * 1.55) * (a ? (b ? 0.48 : 0) : 1),
-    -(a ? (b ? 0.006 : 0) : b ? 0.084 : p ? 0.104 : i === 13 ? 0.065 : 0.117) -
+    x * min(1, view.aspect * 1.55) * (a ? (b ? 0.24 : 0) : 1),
+    -(a ? (b ? 0.006 : 0) : b ? 0.084 : p ? 0.072 : i === 13 ? 0.036 : 0.077) -
       r * 0.21 +
       (a ? 0 : 0.002 * sin(time * 2)),
     -distance + k * 0.036,
@@ -234,19 +305,48 @@ function pose() {
     if (o.name === 'mag') o.position.y = -r * 0.19
     if (o.name === 'lever') o.rotation.x = cycle * 0.42
     if (o.name === 'drum') o.rotation.z = cycle * 1.05 + r * 6.28
-    if (o.name === 'pump') o.position.z = (o === rig.children.at(-2) ? -0.36 : 0) + cycle * 0.094
+    if (o.name === 'pump') o.position.z = (o.geometry === arms[1].geometry ? -0.36 : 0) + cycle * 0.094
     if (o.name === 'rocket') o.visible = !!G.ammo
   }
   if (string) {
-    let h = string.userData.h,
-      z = b ? 0.18 + G.draw * 0.31 : 0.33
-    string.children.forEach((o, j) => {
-      o.position.set(0, ((j ? 1 : -1) * h) / 2, z / 2)
-      o.rotation.x = (j ? -1 : 1) * Math.atan2(z, h)
-      o.scale.y = Math.hypot(h, z)
-    })
-    arrow.position.z = z + string.position.z
+    let pull = b ? G.draw : 0
+    arrow.position.z = b ? 0.145 + pull * 0.326 : -0.15
+    if (b) {
+      const toTarget = V(0, 0, -12).sub(rig.position).applyQuaternion(rig.quaternion.clone().invert())
+      const shelf = V(0.021, -0.008, 0.035)
+      const dir = toTarget.sub(shelf).normalize()
+      arrow.position.copy(shelf).addScaledVector(dir, -(0.11 + pull * 0.326))
+      arrow.quaternion.setFromUnitVectors(V(0, 0, -1), dir)
+    }
     arrow.visible = !!G.ammo
+    let flex = (x, y, z) => {
+      let f = pull * clamp((abs(y) * 2) / fit[i][0], 0, 1) ** 2
+      return V(x, y * (1 - f * 0.091), z + f * 0.112)
+    }
+    for (let o of action) {
+      if (o.name === 'draw') {
+        o.position.copy(arrow.position).add(V(0.022, -0.032, 0.012))
+        o.visible = !!G.ammo
+      }
+      let base = o.userData.rest
+      if (!base || o.userData.power === pull) continue
+      o.userData.power = pull
+      let a = o.geometry.attributes.position
+      for (let n = 0; n < a.count; n++) {
+        let j = n * 3,
+          v = flex(base[j], base[j + 1], base[j + 2])
+        a.setXYZ(n, v.x, v.y, v.z)
+      }
+      a.needsUpdate = true
+    }
+    string.children.forEach((o, j) => {
+      let t = string.userData.tips[j],
+        v = flex(t.x, t.y, t.z)
+      o.position.copy(v).lerp(arrow.position, 0.5)
+      v.sub(arrow.position)
+      o.scale.y = v.length()
+      o.quaternion.setFromUnitVectors(up, v.normalize())
+    })
   }
   flash.visible = G.bang > time && i < 10
   flash.intensity = 1.5

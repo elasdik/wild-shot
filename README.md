@@ -15,7 +15,7 @@ Pick a location and open the weapon card to change equipment. Free shoot lasts u
 | Magnification | Wheel | + and − |
 | Steady | Hold Shift | Hold Steady |
 | Reload | R | Reload |
-| Switch | Q or 1–9 | Tap weapon and ammo |
+| Switch | Q or 1–9 | Tap Weapons |
 | Reposition | WASD within station | Fixed station |
 | Pause | Escape | Pause icon |
 | Skip long shot replay | Space or click | Skip |
@@ -41,6 +41,11 @@ Run `node --test tests/ballistics.cjs` for the physics checks. The browser suite
 The smoke suite uses real mouse, keyboard and touch events plus window.GAME and deterministic aim and timer helpers. Touch emulation checks layouts and input on desktop Chrome. Test on physical phones before drawing mobile performance conclusions.
 
 To profile both graphics tiers run the same wrapped smoke command with the environment variable PROFILE=1. This records Low and Ultra wide and zoomed views, render calls, triangles and an estimate of texture, geometry and render-target sizes for each location. This is an estimate of active resources, excluding driver overhead and browser caches. QUICK=1 skips the all-weapon loop in a normal smoke run.
+
+Two additional Chrome checks use the same GPU wrapper. Run them sequentially.
+
+- `node tests/portrait.cjs` checks 390 × 844 at DPR 3 on all five maps, with right- and left-handed controls. It fails when a button is off-screen or covers the center sight area.
+- `node tests/playthrough.cjs` runs for at least one minute per location. It reads game positions to steer the mouse, then uses browser input to move, aim, fire, skip replays and reload. The saved screenshots include live targets and impacts.
 
 ## Files
 

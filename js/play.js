@@ -95,7 +95,7 @@ function fire() {
   if (i >= 10) reload()
 }
 function effect(p, c, r, v, life, smoke = false) {
-  let o = mesh(world, geos.rock, c, ...p.toArray(), r, r, r)
+  let o = mesh(world, (geos.fragment ??= new T.IcosahedronGeometry(1)), c, ...p.toArray(), r, r, r)
   o.castShadow = false
   effects.push({ o, v, life, smoke })
   return o
@@ -106,7 +106,7 @@ function burst(p, boom) {
     effect(
       p,
       boom ? (j % 3 ? orange : iron) : [0xad9662, 0xe4efff, 0xffc98a, 0x957950, 0xb18551][G.loc],
-      boom ? 0.18 : 0.035,
+      boom ? 0.139 : 0.018,
       V(rnd() - 0.5, rnd(), rnd() - 0.5).multiplyScalar(boom ? 11 : 3),
       boom ? 0.95 : 0.44,
     )
@@ -155,6 +155,16 @@ function impact(b, p, t, hit) {
     tube(t.root, 0x21160f, local.x, local.y, local.z + 0.002, 0.018, 0.004, 'z')
   } else if (['Moving', 'Steel'].includes(t.type)) {
     t.swing = time
+    let contact = t.plate.worldToLocal(p.clone())
+    if (Math.hypot(contact.x, contact.y) < t.r) {
+      let marks = (t.marks ??= [])
+      if (marks.length >= 18) t.plate.remove(marks.shift())
+      let splash = group(t.plate, contact.x, contact.y, 0.079 + t.r * 0.004)
+      let radius = clamp(t.r * 0.052, 0.017, 0.37)
+      tube(splash, 0x77736a, 0, 0, 0, radius, 0.003, 'z', 1, 9)
+      tube(splash, 0x312f2e, 0, 0, 0.002, radius * 0.54, 0.003, 'z', 1, 7)
+      marks.push(splash)
+    }
     for (let f of [812, 1351, 2071]) sound(f, 1.65, 0.22, d / 343, true, f * 0.994)
   } else {
     t.dead = time
@@ -162,6 +172,7 @@ function impact(b, p, t, hit) {
   }
   if (b.i >= 10 && !rocket) {
     let a = group(t.plate || t.root)
+    a.userData.embedded = true
     a.position.copy(a.parent.worldToLocal(p.clone()))
     tube(a, timber, 0, 0, 0.31, 0.009, 0.64, 'z')
     box(a, orange, 0, 0, 0.56, 0.052, 0.006, 0.098)
@@ -246,7 +257,7 @@ function tick(dt) {
     let v = cam.b.clone().sub(cam.a),
       d = v.length()
     let u = min(1, cam.t / 0.96),
-      gap = max(4, d * 0.017)
+      gap = max(4, d * 0.022)
     camera.position.copy(cam.a).lerp(cam.b, (1 - gap / d) * (1 - (1 - u) ** 2))
     camera.position.y += sin(pi * u) * d * 0.009
     camera.lookAt(cam.b)
