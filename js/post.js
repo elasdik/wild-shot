@@ -1,11 +1,19 @@
 ﻿// Linear-light composite. A short depth kernel shades contacts while a
 // wider thresholded kernel scatters highlights. Geometry edges use MSAA.
-const post=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
+const post = new T.Scene(),
+  quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
 let buffer
-const composite=new T.ShaderMaterial({
- uniforms:{colorTex:{value:null},depthTex:{value:null},pixel:{value:new T.Vector2()},clock:{value:0},heat:{value:0},farPlane:{value:12000}},
- vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
- fragmentShader:`
+const composite = new T.ShaderMaterial({
+  uniforms: {
+    colorTex: { value: null },
+    depthTex: { value: null },
+    pixel: { value: new T.Vector2() },
+    clock: { value: 0 },
+    heat: { value: 0 },
+    farPlane: { value: 80000 },
+  },
+  vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: `
  varying vec2 v;
  uniform sampler2D colorTex,depthTex;
  uniform vec2 pixel;
@@ -24,21 +32,38 @@ const composite=new T.ShaderMaterial({
  glow+=max(texture2D(colorTex,p+2.*d).rgb-vec3(.82),vec3(0.));
  }
  col=col*(1.-occ*.034)+glow*.014;
- col*=1.04-.33*dot(v-.5,v-.5);
+ col=pow(max(col,vec3(.0)),vec3(1.055));col*=1.04-.33*dot(v-.5,v-.5);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
- }`
+ }`,
 })
-post.add(new T.Mesh(new T.PlaneGeometry(2,2),composite))
-function drawWorld(){
- if(quality<2){renderer.clear();renderer.render(world,camera);return}
- let w=canvas.width,h=canvas.height,u=composite.uniforms
- if(!buffer||buffer.width!==w||buffer.height!==h){
- buffer?.dispose()
- buffer=new T.WebGLRenderTarget(w,h,{samples:quality>2?4:2,depthTexture:new T.DepthTexture(w,h),type:T.HalfFloatType})
- u.pixel.value.set(1/w,1/h);u.colorTex.value=buffer.texture;u.depthTex.value=buffer.depthTexture
- }
- u.clock.value=time;u.heat.value=G.loc===2?1:0
- renderer.setRenderTarget(buffer);renderer.clear();renderer.render(world,camera)
- renderer.setRenderTarget(null);renderer.clear();renderer.render(post,quadCam)
+post.add(new T.Mesh(new T.PlaneGeometry(2, 2), composite))
+function drawWorld() {
+  if (quality < 2) {
+    renderer.clear()
+    renderer.render(world, camera)
+    return
+  }
+  let w = canvas.width,
+    h = canvas.height,
+    u = composite.uniforms
+  if (!buffer || buffer.width !== w || buffer.height !== h) {
+    buffer?.dispose()
+    buffer = new T.WebGLRenderTarget(w, h, {
+      samples: quality > 2 ? 4 : 2,
+      depthTexture: new T.DepthTexture(w, h),
+      type: T.HalfFloatType,
+    })
+    u.pixel.value.set(1 / w, 1 / h)
+    u.colorTex.value = buffer.texture
+    u.depthTex.value = buffer.depthTexture
+  }
+  u.clock.value = time
+  u.heat.value = G.loc === 2 ? 1 : 0
+  renderer.setRenderTarget(buffer)
+  renderer.clear()
+  renderer.render(world, camera)
+  renderer.setRenderTarget(null)
+  renderer.clear()
+  renderer.render(post, quadCam)
 }

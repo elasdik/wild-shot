@@ -32,12 +32,22 @@ The HUD reports the distance to the target nearest your sight line and crosswind
 
 ## Armory
 
-Field AR-15, Classic .45, Striker 9, Frontier .357, Titan .50, Match .22, Summit .308, Atlas .50 BMG, Pump 12 GA, Trail .30-30, Raven crossbow, compound bow, yew recurve and bazooka. These are stylized game models with simulated physics.
+Field AR-15, Classic .45, Striker 9, Frontier .357, Titan .50, Match .22, Summit .308, Atlas .50 BMG, Pump 12 GA, Trail .30-30, Raven crossbow, compound bow, yew recurve and bazooka. The game loads the equipped model on demand. Each location has its own environment, vegetation and prop set. Low and Medium use smaller scenery textures and fewer nearby meshes.
 
 ## Verification
 
 Run `node --test tests/ballistics.cjs` for the physics checks. The browser suite needs Chrome and Playwright. Set PLAYWRIGHT_PATH to the installed Playwright module when using another checkout. On the development machine use `bash ../dad-saved-work/gpu.sh node tests/smoke.cjs`. Run only one suite at a time. The script serves the current directory locally or accepts a URL ending in a slash. It writes ignored screenshots under tests/shots. Set CARDS=1 only to regenerate the five scene thumbnails.
 
 The smoke suite uses real mouse, keyboard and touch events plus window.GAME and deterministic aim and timer helpers. Touch emulation checks layouts and input on desktop Chrome. Test on physical phones before drawing mobile performance conclusions.
+
+To profile both graphics tiers run the same wrapped smoke command with the environment variable PROFILE=1. This records Low and Ultra wide and zoomed views, render calls, triangles and an estimate of texture, geometry and render-target sizes for each location. This is an estimate of active resources, excluding driver overhead and browser caches. QUICK=1 skips the all-weapon loop in a normal smoke run.
+
+## Files
+
+- `js/assets.js` loads compressed GLB models, rig weights, terrain and HDR lighting. The bundled Three.js build includes GLTFLoader, MeshoptDecoder, RGBELoader and BufferGeometryUtils.
+- `js/world.js`, `js/vegetation.js`, `js/nature.js` and `js/post.js` build and render the five environments.
+- `js/arms.js`, `js/targets.js` and `js/wildlife.js` pose the weapons, range props and wildlife. The .rig files contain nine bytes of weights per vertex in decoded model order.
+- `js/core.js`, `js/ui.js`, `js/play.js`, `js/physics.js` and `js/sound.js` handle the game state, HUD, input, projectiles and spatial effects.
+- `credits.json` provides attribution for the in-game Credits panel.
 
 See [credits](CREDITS.md) for sources. The optional tests/assets.py downloader requires Python, Pillow and requests. The game runs entirely from the files already here.
